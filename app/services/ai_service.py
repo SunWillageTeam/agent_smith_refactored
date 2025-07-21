@@ -6,7 +6,7 @@ from datetime import datetime
 from openai import AsyncOpenAI, APITimeoutError, APIConnectionError
 from app.core import config
 
-client = AsyncOpenAI(api_key=config.DEEPSEEK_API_KEY, base_url=config.API_URL) if config.DEEPSEEK_API_KEY else None
+client = AsyncOpenAI(api_key=config.DEEPSEEK_API_KEY_CHAT, base_url=config.API_URL) if config.DEEPSEEK_API_KEY_CHAT else None
 
 async def get_structured_task(task_text: str, participants_context: str) -> dict:
     if not client:

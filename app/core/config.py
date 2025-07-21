@@ -7,7 +7,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # --- Настройки API ---
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
+DEEPSEEK_API_KEY_CHAT = os.getenv("DEEPSEEK_API_KEY") # Старый ключ для быстрых задач
+DEEPSEEK_API_KEY_REASONER = "sk-62f0b636ac3a4650ba3e1926aa662b49" # Новый ключ для аналитики
 YANDEX_MAPS_API_KEY = os.getenv("YANDEX_MAPS_API_KEY") # <--- ДОБАВИТЬ ЭТУ СТРОКУ
 API_URL = "https://api.deepseek.com/v1" # <--- ИСПРАВЛЕНО
 

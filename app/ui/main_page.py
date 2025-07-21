@@ -23,8 +23,8 @@ def build_main_page():
         selected_id = e.value
         if not selected_id:
             return
-        # Вызываем карточку, передавая ей список задач из общего состояния
-        employee_card.show_employee_card(selected_id, state.meeting_tasks)
+        # Вызываем карточку без передачи списка задач
+        employee_card.show_employee_card(selected_id)
 
     # --- Отображение дерева ---
     # Используем данные из state
