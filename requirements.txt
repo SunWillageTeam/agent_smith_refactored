@@ -1,0 +1,9 @@
+nicegui
+python-dotenv
+requests
+httpx
+pandas
+SQLAlchemy
+psycopg2-binary
+fpdf2
+numpy
