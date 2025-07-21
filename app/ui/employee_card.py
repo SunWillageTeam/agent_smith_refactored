@@ -1,17 +1,18 @@
 # app/ui/employee_card.py
+import asyncio
 import random
 import json
 from datetime import datetime, timedelta
-from nicegui import ui
-from app.services import ai_service, analytics_service # Добавляем новый сервис
+from nicegui import ui, context
+from app.services import ai_service, analytics_service
 from app.core import prompts
-from .state import meeting_tasks, all_employees_flat, employees_dict
+from .state import meeting_tasks, all_employees_flat, employees_dict, analysis_status, analysis_results
 
-# ... (вспомогательные функции _get_ceo_data, _format_task_string, _get_unified_context остаются без изменений) ...
 def _get_ceo_data():
     for emp in all_employees_flat:
         if 'генеральный директор' in emp.get('position', '').lower(): return emp
     return None
+
 def _format_task_string(task_data: dict) -> str:
     action = task_data.get('action', 'Задача не распознана')
     resp = task_data.get('responsible_person')
@@ -30,6 +31,7 @@ def _format_task_string(task_data: dict) -> str:
         deadline_str = f"Срок: {deadline_human}"
     if deadline_str: parts.append(deadline_str)
     return ". ".join(parts)
+
 def _get_unified_context(employee_data: dict) -> dict:
     context = employee_data.copy()
     context['tasks_in_progress'] = random.randint(3, 8)
@@ -57,7 +59,6 @@ def show_employee_card(employee_id: int):
 
     with ui.dialog() as dialog, ui.card().style('min-width: 1150px;'):
         if is_ceo:
-            # ... (код для CEO остается без изменений) ...
             with ui.row().classes('w-full no-wrap'):
                 with ui.column().classes('col-7'):
                     ui.label(f"Панель управления: {employee_data['full_name']}").classes('text-h5')
@@ -110,7 +111,6 @@ def show_employee_card(employee_id: int):
                             for i, task in enumerate(meeting_tasks):
                                 ui.label(f"{i+1}. {task['formatted_string']}")
         else:
-            # ---> НАЧАЛО ФИНАЛЬНОЙ ВЕРСИИ КАРТОЧКИ СОТРУДНИКА <-
             session_context = _get_unified_context(employee_data)
 
             def show_market_summary():
@@ -136,7 +136,6 @@ def show_employee_card(employee_id: int):
                 d.open()
 
             with ui.row().classes('w-full no-wrap items-start'):
-                # Левая колонка со статикой
                 with ui.column().classes('col-auto items-center text-center q-pa-md'):
                     ui.label('Карточка сотрудника').classes('text-h6 q-mb-md')
                     ui.avatar(f"img:{employee_data.get('photo_url')}" if employee_data.get('photo_url') else 'person', size='100px')
@@ -176,7 +175,6 @@ def show_employee_card(employee_id: int):
 
                 ui.separator().props('vertical').classes('q-mx-md')
 
-                # Правая колонка с чатом
                 with ui.column().classes('col'):
                     ui.label(f"Чат с агентом по: {employee_data.get('position', 'N/A')}").classes('text-h6 q-mb-md')
                     chat_container_id = f'chat_container_{employee_id}'
@@ -187,30 +185,56 @@ def show_employee_card(employee_id: int):
                         send_button = ui.button(icon='send').props('flat round color=primary')
 
                     with chat_messages:
-                        ui.chat_message(text=f"Анализирую профиль: {employee_data.get('full_name')}. Что вас интересует?", name='Агент Смит', sent=False)
+                        if analysis_status.get(employee_id) == 'ready':
+                            result_text = analysis_results.pop(employee_id, "Результат анализа не найден.")
+                            with ui.chat_message(name='Агент Смит (Анализ)', sent=False):
+                                ui.markdown(result_text)
+                            analysis_status[employee_id] = 'idle'
+                        else:
+                            ui.chat_message(text=f"Анализирую профиль: {employee_data.get('full_name')}. Что вас интересует?", name='Агент Смит', sent=False)
 
                     async def handle_send_message():
-                        query = user_input.value.strip()
-                        if not query: return
-                        user_input.value = ''
-                        with chat_messages: ui.chat_message(text=query, name='Вы', sent=True)
-                        
-                        loading = ui.notification(message='Анализирую...', spinner=True, timeout=None, position='bottom-right')
-                        response_text = await analytics_service.get_chat_response(query, session_context)
-                        loading.dismiss()
-
-                        with chat_messages:
-                            with ui.chat_message(name='Агент Смит', sent=False):
-                                ui.markdown(response_text)
-                        await ui.run_javascript(f'document.getElementById("{chat_container_id}").scrollTop = document.getElementById("{chat_container_id}").scrollHeight')
+                        ui.notify("Чат пока в разработке, но скоро будет!")
 
                     send_button.on('click', handle_send_message)
                     user_input.on('keydown.enter', handle_send_message)
                     
                     ui.label('Предиктивный анализ:').classes('text-weight-medium q-mt-lg')
-                    def ask_about_risks():
-                        user_input.value = 'Оцени риск ухода и сложность замены этого сотрудника.'
-                        send_button.run_method('click')
-                    risk_button = ui.button('Оценить риски с агентом', icon='shield_question', on_click=ask_about_risks).props('flat dense color=primary')
-            # ---> КОНЕЦ ФИНАЛЬНОЙ ВЕРСИИ <-
+
+                    # ---> НАЧАЛО ИСПРАВЛЕНИЯ <---
+                    async def run_background_analysis(client_context: 'Client'):
+                        """
+                        Запускает тяжелый анализ в фоне.
+                        Получает контекст клиента как аргумент.
+                        """
+                        # Теперь мы работаем с переданным контекстом
+                        with client_context:
+                            ui.notify(f"Запущен глубокий анализ для {employee_data.get('full_name')}...")
+                        
+                        analysis_status[employee_id] = 'pending'
+                        
+                        query = "Полный аналитический отчет по сотруднику, включая сильные/слабые стороны и риски."
+                        result = await analytics_service.get_chat_response(query, session_context)
+                        
+                        analysis_results[employee_id] = result
+                        analysis_status[employee_id] = 'ready'
+
+                        with client_context:
+                            ui.notify(f"Анализ для {employee_data.get('full_name')} готов!", type='positive')
+
+                    def on_risk_button_click():
+                        """
+                        Захватывает контекст и запускает фоновую задачу, передавая ей контекст.
+                        """
+                        # 1. Захватываем контекст здесь, где он еще существует
+                        client_context = context.client
+                        
+                        # 2. Запускаем фоновую задачу, передавая контекст как аргумент
+                        asyncio.create_task(run_background_analysis(client_context))
+                        
+                        # 3. Закрываем диалог
+                        dialog.close()
+                    # ---> КОНЕЦ ИСПРАВЛЕНИЯ <---
+
+                    risk_button = ui.button('Запустить полный анализ', icon='analytics', on_click=on_risk_button_click).props('flat dense color=primary')
         dialog.open()
