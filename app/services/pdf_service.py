@@ -54,19 +54,20 @@ class PDFProtocol(FPDF):
 
         for i, task in enumerate(tasks, 1):
             structured_data = task.get('structured') or {}
-            action = structured_data.get('action', 'Н/Д')
-            responsible = structured_data.get('responsible_person', '-')
+            # ---> ДОБАВЛЯЕМ ПРОВЕРКИ НА NONE <---
+            action = structured_data.get('action') or 'Задача не указана'
+            responsible = structured_data.get('responsible_person') or '-'
+            deadline_human = structured_data.get('deadline_human') or '-'
             
-            deadline_human = structured_data.get('deadline_human')
             deadline_iso = structured_data.get('deadline_iso')
             deadline_display = '-'
             if deadline_iso and deadline_iso != 'null':
                 try:
                     formatted_date = datetime.strptime(deadline_iso, '%Y-%m-%d').strftime('%d.%m.%Y')
-                    deadline_display = f"{deadline_human}\n(до {formatted_date})" if deadline_human else f"до {formatted_date}"
+                    deadline_display = f"{deadline_human}\n(до {formatted_date})" if deadline_human != '-' else f"до {formatted_date}"
                 except (ValueError, TypeError):
-                    deadline_display = deadline_human or '-'
-            elif deadline_human:
+                    deadline_display = deadline_human
+            elif deadline_human != '-':
                 deadline_display = deadline_human
 
             y_start_row = self.get_y()
